@@ -1,12 +1,10 @@
-'use client'
-
 import type { InputForm } from '@/app/components/base/chat/chat/type'
 import type { InputVar as WorkflowInputVar } from '@/app/components/workflow/types'
-import type { SnippetInputField } from '@/models/snippet'
+import type { InputVar } from '@/models/pipeline'
 import { Button } from '@langgenius/dify-ui/button'
 import { IconButton } from '@langgenius/dify-ui/icon-button'
-import { Tabs, TabsList, TabsPanel, TabsTab } from '@langgenius/dify-ui/tabs'
-import copy from 'copy-to-clipboard'
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@langgenius/dify-ui/tabs'
+import { useClipboard } from 'foxact/use-clipboard'
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore as useReactFlowStore } from 'reactflow'
@@ -14,21 +12,24 @@ import { useCheckInputsForms } from '@/app/components/base/chat/chat/check-input
 import { getProcessedInputs } from '@/app/components/base/chat/chat/utils'
 import { LoadingPlaceholder } from '@/app/components/base/loading-placeholder'
 import ResizeHandle from '@/app/components/base/resize-handle'
+import { TestRunGuidanceCard } from '@/app/components/evaluation/test-run-guidance-card'
 import { useWorkflowInteractions } from '@/app/components/workflow/hooks/use-workflow-panel-interactions'
 import { useWorkflowRun } from '@/app/components/workflow/hooks/use-workflow-run'
 import FormItem from '@/app/components/workflow/nodes/_base/components/before-run-form/form-item'
 import { getPreviewPanelMaxWidth } from '@/app/components/workflow/panel/panel-width'
+import { EmptyTracing } from '@/app/components/workflow/run/empty-tracing'
 import ResultPanel from '@/app/components/workflow/run/result-panel'
 import ResultText from '@/app/components/workflow/run/result-text'
 import TracingPanel from '@/app/components/workflow/run/tracing-panel'
-import { useStore } from '@/app/components/workflow/store'
+import { useStore } from '@/app/components/workflow/store/workflow'
 import { InputVarType, WorkflowRunningStatus } from '@/app/components/workflow/types'
-import { formatWorkflowRunIdentifier } from '@/app/components/workflow/utils'
+import { formatWorkflowRunIdentifier } from '@/app/components/workflow/utils/common'
 import { toast } from '@/app/notifications'
 import { PipelineInputVarType } from '@/models/pipeline'
 
 type SnippetRunPanelProps = {
-  fields: SnippetInputField[]
+  fields: InputVar[]
+  evaluationHref?: string
 }
 
 type SnippetRunField = WorkflowInputVar & InputForm
@@ -43,7 +44,7 @@ const PIPELINE_TO_WORKFLOW_INPUT_VAR_TYPE: Record<PipelineInputVarType, InputVar
   [PipelineInputVarType.checkbox]: InputVarType.checkbox,
 }
 
-const buildPreviewFields = (fields: SnippetInputField[]): SnippetRunField[] => {
+const buildPreviewFields = (fields: InputVar[]): SnippetRunField[] => {
   return fields.map((field) => ({
     type: PIPELINE_TO_WORKFLOW_INPUT_VAR_TYPE[field.type],
     label: field.label,
@@ -69,9 +70,16 @@ const buildInitialInputs = (fields: SnippetRunField[]) => {
   }, {})
 }
 
-const SnippetRunPanel = ({ fields }: SnippetRunPanelProps) => {
+const SnippetRunPanel = ({ fields, evaluationHref }: SnippetRunPanelProps) => {
   const { t } = useTranslation(['common', 'runLog', 'workflow'])
   const panelId = useId()
+  const copyLabelId = useId()
+  const { copied, copy } = useClipboard({
+    timeout: 2000,
+    onCopyError: () => {
+      toast.error(t(($) => $['operation.copyErrorFailed'], { ns: 'common' }))
+    },
+  })
   const { handleCancelDebugAndPreviewPanel } = useWorkflowInteractions()
   const { handleRun } = useWorkflowRun()
   const { checkInputsForm } = useCheckInputsForms()
@@ -81,6 +89,10 @@ const SnippetRunPanel = ({ fields }: SnippetRunPanelProps) => {
   const panelWidth = useStore((s) => s.previewPanelWidth)
   const setPreviewPanelWidth = useStore((s) => s.setPreviewPanelWidth)
   const hasSelectedNode = useReactFlowStore((s) => s.getNodes().some((node) => node.data.selected))
+  const evaluationGuidanceHref =
+    workflowRunningData?.result.status === WorkflowRunningStatus.Succeeded
+      ? evaluationHref
+      : undefined
   const maxPanelWidth = getPreviewPanelMaxWidth(workflowCanvasWidth, hasSelectedNode)
 
   const previewFields = useMemo(() => buildPreviewFields(fields), [fields])
@@ -166,7 +178,7 @@ const SnippetRunPanel = ({ fields }: SnippetRunPanelProps) => {
   return (
     <div
       id={panelId}
-      className="relative flex h-full flex-col rounded-l-2xl border-[0.5px] border-components-panel-border bg-components-panel-bg shadow-xl"
+      className="relative flex h-full flex-col rounded-s-2xl border-[0.5px] border-components-panel-border bg-components-panel-bg shadow-xl"
       style={{ width: `${panelWidth}px` }}
     >
       <ResizeHandle
@@ -177,7 +189,7 @@ const SnippetRunPanel = ({ fields }: SnippetRunPanelProps) => {
         controls={panelId}
         label={t(($) => $['singleRun.testRun'], { ns: 'workflow' })}
         onResize={setPreviewPanelWidth}
-        className="absolute top-1/2 bottom-0 left-0.75 z-50 h-6 w-0.75 cursor-col-resize bg-state-base-handle"
+        className="absolute inset-s-0.75 top-1/2 bottom-0 z-50 h-6 w-0.75 cursor-col-resize bg-state-base-handle"
         onMouseDown={startResizing}
       />
       <div className="flex items-center justify-between p-4 pb-1 text-base font-semibold text-text-primary">
@@ -225,6 +237,7 @@ const SnippetRunPanel = ({ fields }: SnippetRunPanelProps) => {
           >
             {t(($) => $.tracing, { ns: 'runLog' })}
           </TabsTab>
+          <TabsIndicator />
         </TabsList>
         <div
           className={`h-0 grow overflow-y-auto rounded-b-2xl ${currentTab === 'RESULT' || currentTab === 'TRACING' ? 'bg-background-section-burn!' : 'bg-components-panel-bg'}`}
@@ -273,16 +286,29 @@ const SnippetRunPanel = ({ fields }: SnippetRunPanelProps) => {
                 workflowRunningData?.resultText &&
                 typeof workflowRunningData.resultText === 'string' && (
                   <Button
-                    className="mb-4 ml-4"
+                    aria-labelledby={copyLabelId}
+                    className="ms-4 mb-4"
                     onClick={() => {
-                      copy(workflowRunningData?.resultText || '')
-                      toast.success(t(($) => $['actionMsg.copySuccessfully'], { ns: 'common' }))
+                      if (typeof workflowRunningData.resultText === 'string')
+                        void copy(workflowRunningData.resultText)
                     }}
                   >
-                    <span className="i-ri-clipboard-line h-3.5 w-3.5" />
-                    <div>{t(($) => $['operation.copy'], { ns: 'common' })}</div>
+                    <span
+                      aria-hidden="true"
+                      className={
+                        copied ? 'i-ri-check-line size-3.5' : 'i-ri-clipboard-line size-3.5'
+                      }
+                    />
+                    <span id={copyLabelId}>
+                      {copied
+                        ? t(($) => $['operation.copied'], { ns: 'common' })
+                        : t(($) => $['operation.copy'], { ns: 'common' })}
+                    </span>
                   </Button>
                 )}
+              {evaluationGuidanceHref && (
+                <TestRunGuidanceCard href={evaluationGuidanceHref} className="mx-4 mt-2 mb-4" />
+              )}
             </div>
           </TabsPanel>
           <TabsPanel value="DETAIL">
@@ -307,6 +333,11 @@ const SnippetRunPanel = ({ fields }: SnippetRunPanelProps) => {
                 exceptionCounts={workflowRunningData.result?.exceptions_count}
               />
             )}
+            {evaluationGuidanceHref && (
+              <div className="px-4 pb-4">
+                <TestRunGuidanceCard href={evaluationGuidanceHref} />
+              </div>
+            )}
             {!workflowRunningData?.result && (
               <div className="flex h-full items-center justify-center bg-components-panel-bg">
                 <LoadingPlaceholder />
@@ -320,7 +351,7 @@ const SnippetRunPanel = ({ fields }: SnippetRunPanelProps) => {
             />
             {!workflowRunningData?.tracing?.length && (
               <div className="flex h-full items-center justify-center bg-background-section-burn!">
-                <LoadingPlaceholder />
+                <EmptyTracing status={workflowRunningData?.result?.status} />
               </div>
             )}
           </TabsPanel>

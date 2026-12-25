@@ -11,9 +11,7 @@ import {
   toolParametersToFormSchemas,
 } from '@/app/components/tools/utils/to-form-schema'
 import useNodeCrud from '@/app/components/workflow/nodes/_base/hooks/use-node-crud'
-import { useWorkflowStore } from '@/app/components/workflow/store'
-import { updateBuiltInToolCredential } from '@/service/tools'
-import { useInvalidToolsByType } from '@/service/use-tools'
+import { useWorkflowStore } from '@/app/components/workflow/store/workflow'
 import { useNodesReadOnly } from '../../../hooks/use-workflow'
 import { isToolAuthorizationRequired } from '../auth'
 import { normalizeJsonSchemaType } from '../output-schema-utils'
@@ -40,18 +38,6 @@ const useConfig = (id: string, payload: ToolNodeType) => {
 
   // Auth
   const isShowAuthBtn = isToolAuthorizationRequired(provider_type, currCollection)
-  const [showSetAuth, setShowSetAuth] = useState(false)
-
-  const invalidToolsByType = useInvalidToolsByType(provider_type)
-  const handleSaveAuth = useCallback(
-    async (value: any) => {
-      await updateBuiltInToolCredential(currCollection?.name as string, value)
-
-      invalidToolsByType()
-      setShowSetAuth(false)
-    },
-    [currCollection?.name, invalidToolsByType],
-  )
 
   const currTool = useMemo(() => {
     return currCollection?.tools.find((tool) => tool.name === tool_name)
@@ -60,11 +46,11 @@ const useConfig = (id: string, payload: ToolNodeType) => {
     return currTool ? toolParametersToFormSchemas(currTool.parameters) : []
   }, [currTool])
   const toolInputVarSchema = useMemo(() => {
-    return formSchemas.filter((item: any) => item.form === 'llm')
+    return formSchemas.filter((item) => item.form === 'llm')
   }, [formSchemas])
   // use setting
   const toolSettingSchema = useMemo(() => {
-    return formSchemas.filter((item: any) => item.form !== 'llm')
+    return formSchemas.filter((item) => item.form !== 'llm')
   }, [formSchemas])
   const hasShouldTransferTypeSettingInput = toolSettingSchema.some(
     (item) => item.type === 'boolean' || item.type === 'number-input',
@@ -228,10 +214,6 @@ const useConfig = (id: string, payload: ToolNodeType) => {
     setInputVar,
     currCollection,
     isShowAuthBtn,
-    showSetAuth,
-    showSetAuthModal: () => setShowSetAuth(true),
-    hideSetAuthModal: () => setShowSetAuth(false),
-    handleSaveAuth,
     isLoading,
     outputSchema,
     hasObjectOutput,

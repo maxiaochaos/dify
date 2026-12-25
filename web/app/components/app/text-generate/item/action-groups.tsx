@@ -1,12 +1,10 @@
-'use client'
-import type { FC } from 'react'
 import type { FeedbackType } from '@/app/components/base/chat/chat/type'
 import type { WorkflowProcess } from '@/app/components/base/chat/types'
 import type { AppSourceType } from '@/service/share'
 import { IconButton } from '@langgenius/dify-ui/icon-button'
 import { Toggle } from '@langgenius/dify-ui/toggle'
-import copy from 'copy-to-clipboard'
 import { useTranslation } from 'react-i18next'
+import { CopyFeedback } from '@/app/components/base/copy-feedback'
 import NewAudioButton from '@/app/components/base/new-audio-button'
 import { toast } from '@/app/notifications'
 import { AppSourceType as AppSourceTypeEnum } from '@/service/share'
@@ -40,7 +38,7 @@ type GenerationActionGroupsProps = {
   workflowProcessData?: WorkflowProcess
 }
 
-const GenerationActionGroups: FC<GenerationActionGroupsProps> = ({
+const GenerationActionGroups = ({
   appSourceType,
   content,
   currentTab,
@@ -61,10 +59,13 @@ const GenerationActionGroups: FC<GenerationActionGroupsProps> = ({
   supportFeedback,
   voice,
   workflowProcessData,
-}) => {
+}: GenerationActionGroupsProps) => {
   const { t } = useTranslation(['appDebug', 'common', 'share'])
   const isTryApp = appSourceType === AppSourceTypeEnum.tryApp
   const showCopyAction = (currentTab === 'RESULT' && workflowProcessData?.resultText) || !isWorkflow
+  const rawCopyContent = getCopyContent({ content, isWorkflow, workflowProcessData })
+  const copyText =
+    typeof rawCopyContent === 'string' ? rawCopyContent : (JSON.stringify(rawCopyContent) ?? '')
 
   return (
     <>
@@ -72,7 +73,7 @@ const GenerationActionGroups: FC<GenerationActionGroupsProps> = ({
         !isInWebApp &&
         appSourceType !== AppSourceTypeEnum.installedApp &&
         !isResponding && (
-          <div className="ml-1 flex items-center gap-0.5 rounded-[10px] border-[0.5px] border-components-actionbar-border bg-components-actionbar-bg p-0.5 shadow-md backdrop-blur-xs">
+          <div className="ms-1 flex items-center gap-0.5 rounded-[10px] border-[0.5px] border-components-actionbar-border bg-components-actionbar-bg p-0.5 shadow-md backdrop-blur-xs">
             <IconButton
               aria-label={t(($) => $['operation.log'], { ns: 'common' })}
               disabled={isError || !messageId}
@@ -83,7 +84,7 @@ const GenerationActionGroups: FC<GenerationActionGroupsProps> = ({
             </IconButton>
           </div>
         )}
-      <div className="ml-1 flex items-center gap-0.5 rounded-[10px] border-[0.5px] border-components-actionbar-border bg-components-actionbar-bg p-0.5 shadow-md backdrop-blur-xs">
+      <div className="ms-1 flex items-center gap-0.5 rounded-[10px] border-[0.5px] border-components-actionbar-border bg-components-actionbar-bg p-0.5 shadow-md backdrop-blur-xs">
         {moreLikeThis && !isTryApp && (
           <IconButton
             aria-label={t(($) => $['feature.moreLikeThis.title'], { ns: 'appDebug' })}
@@ -96,19 +97,13 @@ const GenerationActionGroups: FC<GenerationActionGroupsProps> = ({
         )}
         {isShowTextToSpeech && !isTryApp && <NewAudioButton id={messageId!} voice={voice} />}
         {showCopyAction && (
-          <IconButton
-            aria-label={t(($) => $['operation.copy'], { ns: 'common' })}
+          <CopyFeedback
+            content={copyText}
             disabled={isError || !messageId}
-            title={t(($) => $['operation.copy'], { ns: 'common' })}
-            onClick={() => {
-              const copyContent = getCopyContent({ content, isWorkflow, workflowProcessData })
-              if (typeof copyContent === 'string') copy(copyContent)
-              else copy(JSON.stringify(copyContent))
-              toast.success(t(($) => $['actionMsg.copySuccessfully'], { ns: 'common' }))
+            onCopyError={() => {
+              toast.error(t(($) => $['operation.copyErrorFailed'], { ns: 'common' }))
             }}
-          >
-            <span aria-hidden="true" className="i-ri-clipboard-line size-4" />
-          </IconButton>
+          />
         )}
         {isInWebApp && isError && (
           <IconButton
@@ -133,7 +128,7 @@ const GenerationActionGroups: FC<GenerationActionGroupsProps> = ({
         )}
       </div>
       {(supportFeedback || isInWebApp) && !isWorkflow && !isTryApp && !isError && messageId && (
-        <div className="ml-1 flex items-center gap-0.5 rounded-[10px] border-[0.5px] border-components-actionbar-border bg-components-actionbar-bg p-0.5 shadow-md backdrop-blur-xs">
+        <div className="ms-1 flex items-center gap-0.5 rounded-[10px] border-[0.5px] border-components-actionbar-border bg-components-actionbar-bg p-0.5 shadow-md backdrop-blur-xs">
           {!feedback?.rating && (
             <>
               <Toggle

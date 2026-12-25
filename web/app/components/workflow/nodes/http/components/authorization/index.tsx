@@ -1,4 +1,3 @@
-'use client'
 import type { DialogActions } from '@langgenius/dify-ui/dialog'
 import type { ReactElement } from 'react'
 import type { Authorization as AuthorizationPayloadType } from '../../types'
@@ -7,8 +6,11 @@ import { Button } from '@langgenius/dify-ui/button'
 import { cn } from '@langgenius/dify-ui/cn'
 import {
   Dialog,
+  DialogBody,
   DialogClose,
   DialogContent,
+  DialogFooter,
+  DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from '@langgenius/dify-ui/dialog'
@@ -24,12 +26,12 @@ import RadioGroup from './radio-group'
 
 const i18nPrefix = 'nodes.http.authorization'
 
-type AuthorizationDialogProps = Readonly<{
+type AuthorizationDialogProps = {
   nodeId: string
   payload: AuthorizationPayloadType
   onChange: (payload: AuthorizationPayloadType) => void
   readOnly: boolean
-}>
+}
 
 function Field({
   title,
@@ -46,7 +48,7 @@ function Field({
     <div>
       <div className="text-[13px] leading-8 font-medium text-text-secondary">
         {htmlFor ? <label htmlFor={htmlFor}>{title}</label> : title}
-        {isRequired && <span className="ml-0.5 text-text-destructive">*</span>}
+        {isRequired && <span className="ms-0.5 text-text-destructive">*</span>}
       </div>
       <div>{children}</div>
     </div>
@@ -141,18 +143,21 @@ function AuthorizationForm({
 
   return (
     <>
-      <DialogTitle className="title-2xl-semi-bold text-text-primary">
-        {t(($) => $[`${i18nPrefix}.authorization`], { ns: 'workflowIntegrations' })}
-      </DialogTitle>
+      <DialogHeader>
+        <DialogTitle>
+          {t(($) => $[`${i18nPrefix}.authorization`], { ns: 'workflowIntegrations' })}
+        </DialogTitle>
+      </DialogHeader>
 
       <form
+        className="contents"
         onSubmit={(event) => {
           event.preventDefault()
           onChange(tempPayload)
           onSaved()
         }}
       >
-        <div className="space-y-2">
+        <DialogBody className="space-y-2">
           <Field
             title={t(($) => $[`${i18nPrefix}.authorizationType`], { ns: 'workflowIntegrations' })}
           >
@@ -228,21 +233,21 @@ function AuthorizationForm({
                     availableNodes={availableNodesWithParent}
                     onFocusChange={setIsFocus}
                     placeholder={' '}
-                    placeholderClassName="leading-[21px]!"
+                    placeholderClassName="truncate leading-[21px]!"
                   />
                 </div>
               </Field>
             </>
           )}
-        </div>
-        <div className="mt-6 flex justify-end space-x-2">
+        </DialogBody>
+        <DialogFooter>
           <DialogClose render={<Button />}>
             {t(($) => $['operation.cancel'], { ns: 'common' })}
           </DialogClose>
           <Button variant="primary" type="submit">
             {t(($) => $['operation.save'], { ns: 'common' })}
           </Button>
-        </div>
+        </DialogFooter>
       </form>
     </>
   )
@@ -259,7 +264,7 @@ export function AuthorizationDialog({
   const label = (
     <span className="text-xs font-medium text-text-tertiary">
       {t(($) => $[`${i18nPrefix}.authorization`])}
-      <span className="ml-1 text-text-secondary">
+      <span className="ms-1 text-text-secondary">
         {t(($) => $[`${i18nPrefix}.${payload.type}`])}
       </span>
     </span>
@@ -270,15 +275,15 @@ export function AuthorizationDialog({
   }
 
   return (
-    <Dialog actionsRef={actionsRef}>
-      <DialogTrigger className="flex h-6 cursor-pointer items-center space-x-1 rounded-md px-2 hover:bg-state-base-hover">
+    <Dialog actionsRef={actionsRef} disablePointerDismissal>
+      <DialogTrigger className="flex h-6 items-center space-x-1 rounded-md px-2 hover:bg-state-base-hover">
         <span
           aria-hidden
           className="i-custom-vender-line-general-settings-01 size-3 text-text-tertiary"
         />
         {label}
       </DialogTrigger>
-      <DialogContent className="border-none text-left align-middle">
+      <DialogContent>
         <AuthorizationForm
           nodeId={nodeId}
           payload={payload}

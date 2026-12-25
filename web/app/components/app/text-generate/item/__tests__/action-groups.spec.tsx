@@ -3,19 +3,16 @@ import userEvent from '@testing-library/user-event'
 import { AppSourceType } from '@/service/share'
 import GenerationActionGroups from '../action-groups'
 
-const mockCopy = vi.fn()
 const mockSuccess = vi.fn()
 const mockOnFeedback = vi.fn()
 const mockOnMoreLikeThis = vi.fn()
 const mockOnOpenLog = vi.fn()
 const mockOnRetry = vi.fn()
 const mockOnSave = vi.fn()
-vi.mock('copy-to-clipboard', () => ({
-  default: (...args: unknown[]) => mockCopy(...args),
-}))
 
 vi.mock('@/app/notifications', () => ({
   toast: {
+    error: vi.fn(),
     success: (...args: unknown[]) => mockSuccess(...args),
   },
 }))
@@ -25,7 +22,8 @@ describe('GenerationActionGroups', () => {
     vi.clearAllMocks()
   })
 
-  it('should copy content and show a success toast', () => {
+  it('should copy content and show copied feedback on the button', async () => {
+    const user = userEvent.setup()
     render(
       <GenerationActionGroups
         appSourceType={AppSourceType.webApp}
@@ -44,12 +42,13 @@ describe('GenerationActionGroups', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /(?:^|\.)operation\.copy(?=$|:)/ }))
+    await user.click(screen.getByRole('button', { name: /(?:^|\.)operation\.copy(?=$|:)/ }))
 
-    expect(mockCopy).toHaveBeenCalledWith('hello world')
-    expect(mockSuccess).toHaveBeenCalledWith(
-      expect.stringMatching(/(?:^|\.)actionMsg\.copySuccessfully(?=$|:)/),
-    )
+    expect(await navigator.clipboard.readText()).toBe('hello world')
+    expect(
+      await screen.findByRole('button', { name: /(?:^|\.)operation\.copied(?=$|:)/ }),
+    ).toBeInTheDocument()
+    expect(mockSuccess).not.toHaveBeenCalled()
   })
 
   it('should handle more-like-this and feedback actions', () => {
@@ -126,7 +125,8 @@ describe('GenerationActionGroups', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('should stringify non-string content before copying', () => {
+  it('should stringify non-string content before copying', async () => {
+    const user = userEvent.setup()
     render(
       <GenerationActionGroups
         appSourceType={AppSourceType.webApp}
@@ -142,9 +142,9 @@ describe('GenerationActionGroups', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /(?:^|\.)operation\.copy(?=$|:)/ }))
+    await user.click(screen.getByRole('button', { name: /(?:^|\.)operation\.copy(?=$|:)/ }))
 
-    expect(mockCopy).toHaveBeenCalledWith(JSON.stringify({ result: 'hello world' }))
+    expect(await navigator.clipboard.readText()).toBe(JSON.stringify({ result: 'hello world' }))
   })
 
   it('should expose retry and disagree actions in the appropriate states', () => {
